@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runVault } from "./vault-cli.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import {
-  LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, depositEthTx, depositTx, setupTx, sign,
+  LEN, TOKENS, Vault, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, depositEthTx, depositTx, setupTx, sign,
   verifyKeyHash, withdrawDigest, withdrawTx,
 } from "./vault.js";
 
@@ -80,6 +80,25 @@ for (const bad of ["", "0x10", true, 1.5]) {
   check(`ETH deposit value ${JSON.stringify(bad)} is refused, not sent as a different value`, refused);
 }
 check("a decimal ETH deposit value still builds", depositEthTx("12").value === 12n);
+
+// a malformed deadline is refused before anything is signed (signing burns the one-time key)
+{
+  const word = (h) => h.replace(/^0x/, "").padStart(64, "0");
+  const key0 = phraseKey(p, w.owner, 0, opts);
+  const accountsResult = "0x" + word(key0) + word("0") + word("0") + word(key0);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    const result = body.params[0].data.startsWith("0x") ? accountsResult : "0x0";
+    return { json: async () => ({ result }) };
+  };
+  try {
+    let refused = false;
+    try { await new Vault(opts).prepareWithdraw({ phrase: p, owner: w.owner, tokens: [TOKENS.ETH], amounts: [1n], deadline: "" }); }
+    catch (e) { refused = /not an exact uint64/.test(e.message); }
+    check("prepareWithdraw with an empty deadline refuses instead of signing an expired call", refused);
+  } finally { globalThis.fetch = realFetch; }
+}
 
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
