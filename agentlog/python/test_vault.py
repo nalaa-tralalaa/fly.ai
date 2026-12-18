@@ -6,7 +6,7 @@ import sys
 
 from Crypto.Hash import keccak
 
-from flyai_agent_log.vault import (LEN, TOKENS, cancel_digest, deposit_tx, digits, key_context, key_hash, new_phrase, phrase_key,
+from flyai_agent_log.vault import (LEN, TOKENS, cancel_digest, deposit_eth_tx, deposit_tx, digits, key_context, key_hash, new_phrase, phrase_key,
                                    phrase_valid, seed_of, setup_tx, sign, verify_key_hash, withdraw_digest, withdraw_tx)
 
 failed = 0
@@ -74,6 +74,19 @@ try:
     check("a float key index is refused, not truncated", False)
 except ValueError:
     check("a float key index is refused, not truncated", True)
+
+for bad in ("", "1_0", True, 1.5):
+    try:
+        key_hash(seed, bad, key_context(w["owner"], 0, w["chainId"], w["vault"]))
+        check(f"key index {bad!r} is refused by key_hash, not read as another key", False)
+    except ValueError:
+        check(f"key index {bad!r} is refused by key_hash, not read as another key", True)
+    try:
+        deposit_eth_tx(bad)
+        check(f"ETH deposit value {bad!r} is refused, not sent as a different value", False)
+    except ValueError:
+        check(f"ETH deposit value {bad!r} is refused, not sent as a different value", True)
+check("a decimal ETH deposit value still builds", deposit_eth_tx("12")["value"] == 12)
 
 print(f"{failed} FAILED" if failed else "all ok")
 sys.exit(1 if failed else 0)

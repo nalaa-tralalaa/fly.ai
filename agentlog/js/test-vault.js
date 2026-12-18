@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runVault } from "./vault-cli.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import {
-  LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, depositTx, setupTx, sign,
+  LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, depositEthTx, depositTx, setupTx, sign,
   verifyKeyHash, withdrawDigest, withdrawTx,
 } from "./vault.js";
 
@@ -69,6 +69,17 @@ check("a big decimal string amount still encodes", depositTx(TOKENS.ETH, "900719
   try { keyContext(w.owner, "0x10", opts); } catch { refused = true; }
   check("a hex key index is refused, not read as 16", refused);
 }
+
+// the same exactness outside uint(): the WOTS chain index, the ETH value and prepareWithdraw's amounts
+for (const bad of ["", "0x10", true, 1.5]) {
+  let refused = false;
+  try { keyHash(seed, bad, keyContext(w.owner, 0, opts)); } catch { refused = true; }
+  check(`key index ${JSON.stringify(bad)} is refused by keyHash, not read as another key`, refused);
+  refused = false;
+  try { depositEthTx(bad); } catch { refused = true; }
+  check(`ETH deposit value ${JSON.stringify(bad)} is refused, not sent as a different value`, refused);
+}
+check("a decimal ETH deposit value still builds", depositEthTx("12").value === 12n);
 
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

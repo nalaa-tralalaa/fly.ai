@@ -170,7 +170,7 @@ def key_context(owner: str, index: int, chain_id: int = CHAIN_ID, vault: str = V
 
 
 def _chain_start(seed: bytes, index: int, j: int) -> bytes:
-    return _k(seed + struct.pack(">Q", int(index)) + bytes([j]))
+    return _k(seed + struct.pack(">Q", _exact_int(index, 64)) + bytes([j]))
 
 
 def _walk(ctx: bytes, j: int, x: bytes, start: int, stop: int) -> bytes:
@@ -224,7 +224,7 @@ def cancel_digest(owner, index, key, deadline, next_key, chain_id=CHAIN_ID, vaul
 # ---- calls to send from your wallet: {"to", "data", "value"} ----
 
 def _tx(data: str, value: int = 0, to: str = VAULT) -> dict:
-    return {"to": to, "data": data, "value": int(value)}
+    return {"to": to, "data": data, "value": _exact_int(value)}
 
 
 def setup_tx(phrase: str, owner: str, vault: str = VAULT, chain_id: int = CHAIN_ID) -> dict:
@@ -338,7 +338,7 @@ class Vault:
         return sig
 
     def _deadline(self, deadline):
-        return int(deadline) if deadline is not None else self.now() + DEFAULT_DEADLINE_SECONDS
+        return _exact_int(deadline, 64) if deadline is not None else self.now() + DEFAULT_DEADLINE_SECONDS
 
     def prepare_withdraw(self, phrase: str, owner: str, tokens: list[str], amounts: list[int], to: str | None = None,
                          deadline: int | None = None) -> dict:
@@ -350,7 +350,7 @@ class Vault:
         a, seed = self._unlock(phrase, owner)
         dl = self._deadline(deadline)
         nxt = key_hash(seed, a["index"] + 1, self._ctx(owner, a["index"] + 1))
-        amounts = [int(x) for x in amounts]
+        amounts = [_exact_int(x) for x in amounts]
         digest = withdraw_digest(owner, a["index"], a["key"], tokens, amounts, to, dl, nxt, self.chain_id, self.vault)
         sig = self._signed(a, seed, owner, digest, self.remote_withdraw_digest(owner, tokens, amounts, to, dl, nxt))
         return {"kind": "withdraw", "owner": owner, "index": a["index"], "key": a["key"], "digest": digest, "deadline": dl,
